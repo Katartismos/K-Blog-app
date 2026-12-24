@@ -10,6 +10,7 @@
  */
 
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { auth } from "@/auth";
@@ -123,8 +124,8 @@ async function FilteredArticleSection({
     const postsToUse = rawPosts.map(serializePost);
     return (
       <ArticleGrid
-        articles={postsToUse.slice(0, 9)}
-        hasMore={postsToUse.length > 9}
+        articles={postsToUse.slice(0, 6)}
+        hasMore={postsToUse.length > 6}
         disableViewTransitionSlugs={featuredSlugs}
       />
     );
@@ -137,8 +138,8 @@ async function FilteredArticleSection({
   const postsToUse = rawPosts.map(serializePost);
   return (
     <ArticleGrid
-      articles={postsToUse.slice(0, 9)}
-      hasMore={postsToUse.length > 9}
+      articles={postsToUse.slice(0, 6)}
+      hasMore={postsToUse.length > 6}
     />
   );
 }
@@ -185,12 +186,12 @@ export default async function Page({ searchParams }: PageProps) {
                 Articles matching “{activeQuery}”
               </h2>
             </div>
-            <a
+            <Link
               href="/"
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-700 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300 transition-colors"
             >
               Clear search &times;
-            </a>
+            </Link>
           </div>
         ) : (
           <Suspense fallback={<FeaturedSectionSkeleton />}>

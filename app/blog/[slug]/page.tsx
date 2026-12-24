@@ -48,19 +48,24 @@ export default async function BlogPostPage({
       <main className="grow max-w-[90%] mx-auto px-4 sm:px-2 lg:px-20 py-10 w-full mt-10">
         <article className="max-w-4xl mx-auto bg-white dark:bg-slate-900 border border-transparent dark:border-slate-800/60 rounded-2xl shadow-xl overflow-hidden">
           {post.imageUrl ? (
-            <div className="w-full h-64 sm:h-96 relative">
+            <div
+              className="w-full h-64 sm:h-96 relative overflow-hidden"
+              style={{
+                viewTransitionName: post.slug ? `post-image-${post.slug}` : undefined,
+              }}
+            >
               <Image
                 src={post.imageUrl}
                 alt={post.title}
                 className="object-cover"
                 fill
                 priority
-                sizes="100vw"
+                sizes="(max-width: 1024px) 100vw, 896px"
               />
             </div>
           ) : null}
 
-          <div className="p-8 sm:p-12">
+          <div className="p-8 sm:p-12 animate-article-reveal">
             <div className="mb-4">
               <span
                 className={`inline-block text-xs font-semibold px-3 py-1 rounded-full text-white ${categoryColor}`}

@@ -1,8 +1,12 @@
 import { cache } from "react";
-import { eq, or } from "drizzle-orm";
+import { eq, or, count, ilike, and } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { posts } from "@/lib/db/schema/posts";
-import { CATEGORY_COLORS, CATEGORIES_LIST, type Article } from "@/lib/constants";
+import {
+  CATEGORY_COLORS,
+  CATEGORIES_LIST,
+  type Article,
+} from "@/lib/constants";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,7 +35,7 @@ export function serializePost(post: any): Article {
     id: String(post.id),
     slug: post.slug || "",
     title: post.title || "Untitled",
-    content: post.content || "",
+    ...(post.content !== undefined ? { content: post.content } : {}),
     excerpt: post.excerpt || "No excerpt available.",
     category,
     categoryColor,
@@ -48,13 +52,46 @@ export function serializePost(post: any): Article {
 }
 
 /**
- * Fetches all blog posts with author details, ordered from newest to oldest.
+ * Fetches blog posts with author details, ordered from newest to oldest.
+ * Supports optional category filtering and search query filtering directly at the database level.
  * Wrapped in React.cache() for per-request deduplication across Server Components.
  */
-export const getPosts = cache(async () => {
+export const getPosts = cache(async (category?: string, query?: string, limit?: number) => {
   try {
+    const isCategoryFiltered =
+      category &&
+      category.trim().length > 0 &&
+      category.toUpperCase() !== "ALL";
+
+    const isQueryFiltered = query && query.trim().length > 0;
+
+    const catCondition = isCategoryFiltered
+      ? eq(posts.category, category.trim().toUpperCase())
+      : undefined;
+
+    const pattern = isQueryFiltered ? `%${query.trim()}%` : null;
+    const queryCondition = pattern
+      ? or(
+          ilike(posts.title, pattern),
+          ilike(posts.excerpt, pattern),
+          ilike(posts.category, pattern)
+        )
+      : undefined;
+
+    let whereClause;
+    if (catCondition && queryCondition) {
+      whereClause = and(catCondition, queryCondition);
+    } else if (catCondition) {
+      whereClause = catCondition;
+    } else if (queryCondition) {
+      whereClause = queryCondition;
+    }
+
     const rawPosts = await db.query.posts.findMany({
+      columns: { content: false },
+      where: whereClause,
       orderBy: (postsTable, { desc }) => [desc(postsTable.createdAt)],
+      ...(limit ? { limit } : {}),
       with: {
         author: {
           columns: {
@@ -71,6 +108,16 @@ export const getPosts = cache(async () => {
     console.error("DAL Error in getPosts:", error);
     return [];
   }
+});
+
+/**
+ * Fast search helper for instant live search dropdown previews.
+ * Delegates to getPosts() to share filtering logic and omit full HTML content.
+ */
+export const searchPosts = cache(async (query: string, limit = 6) => {
+  const trimmed = (query || "").trim();
+  if (!trimmed) return [];
+  return getPosts(undefined, trimmed, limit);
 });
 
 /**
@@ -92,7 +139,11 @@ export const getPostBySlug = cache(async (slugOrId: string) => {
 
     const post = await db.query.posts.findFirst({
       where: isUuid
-        ? or(eq(posts.id, cleanId), eq(posts.slug, cleanId), eq(posts.slug, lowerSlug))
+        ? or(
+            eq(posts.id, cleanId),
+            eq(posts.slug, cleanId),
+            eq(posts.slug, lowerSlug),
+          )
         : or(eq(posts.slug, cleanId), eq(posts.slug, lowerSlug)),
       with: {
         author: {
@@ -113,17 +164,35 @@ export const getPostBySlug = cache(async (slugOrId: string) => {
 });
 
 /**
- * Calculates category distribution count for topics sidebar.
+ * Calculates category distribution count via SQL aggregate GROUP BY query.
+ * Replaces memory-heavy full array filtering with constant O(1) query complexity.
  */
 export const getCategoryCounts = cache(async () => {
-  const allPosts = await getPosts();
-  return CATEGORIES_LIST.map((cat) => {
-    const count = allPosts.filter(
-      (p) => (p.category || "").toUpperCase() === cat,
-    ).length;
-    return {
+  try {
+    const rawCounts = await db
+      .select({
+        category: posts.category,
+        count: count(),
+      })
+      .from(posts)
+      .groupBy(posts.category);
+
+    const countMap = new Map<string, number>();
+    for (const row of rawCounts) {
+      if (row.category) {
+        countMap.set(row.category.toUpperCase(), Number(row.count));
+      }
+    }
+
+    return CATEGORIES_LIST.map((cat) => ({
       name: cat.charAt(0) + cat.slice(1).toLowerCase(),
-      count,
-    };
-  });
+      count: countMap.get(cat) || 0,
+    }));
+  } catch (error) {
+    console.error("DAL Error in getCategoryCounts:", error);
+    return CATEGORIES_LIST.map((cat) => ({
+      name: cat.charAt(0) + cat.slice(1).toLowerCase(),
+      count: 0,
+    }));
+  }
 });

@@ -4,15 +4,18 @@ K-Blog is a modern, high-performance, fullstack blog platform built with Next.js
 
 ## ✨ Features
 
-- **Full-Stack Architecture**: Unified Next.js 16 App Router application with React Server Components (RSC) and Server Actions.
+- **Full-Stack Architecture**: Unified Next.js 16 App Router application with React Server Components (RSC), independent React 19 `<Suspense>` streaming boundaries, and Server Actions.
 - **Stateless Database Layer**: Connects directly to Neon PostgreSQL over HTTP using `@neondatabase/serverless` and Drizzle ORM.
-- **Cached Data Access Layer (DAL)**: High-speed server querying deduplicated per-request via `React.cache()`.
+- **Cached Data Access Layer (DAL)**: High-speed server querying deduplicated per-request via `React.cache()`, SQL `GROUP BY` category counts, and `content`-omitted list/search projections.
+- **Post Repository Pattern**: Encapsulated persistence, HTML sanitization, unique slug generation, ownership/admin authorization, and Cloudinary upload signing in `lib/posts/repository.ts`.
+- **Live Search & URL Filtering**: Debounced `Cmd/Ctrl+K` header search powered by `/api/search` (with `AbortController` cancellation), plus deep-linkable `/?category=...` and `/?q=...` feed views.
+- **Zero-Shift Streaming Skeletons**: Matched route-level loading states (`app/loading.tsx`, `app/others/loading.tsx`, `app/blog/[slug]/loading.tsx`) and shared shimmering primitives in `components/SkeletonShell.tsx`.
 - **Native Authentication**: In-process Better Auth integration with Drizzle adapter, Google OAuth, email/password, and role-based permissions.
 - **Runtime Security**: Active Arcjet WAF shield, automated bot detection, and sliding window rate limiting guarding mutations.
 - **Direct Cloudinary Media Uploads**: Browser-to-CDN uploads via cryptographic server signatures, bypassing serverless body limits.
-- **Dynamic Article Management**: Organize content across categories (Technology, Travel, Food, Lifestyle, Finance, Gaming) with auto-derived read times and SEO-safe unique slugs.
+- **Dynamic Article Management**: Organize content across categories (Technology, Travel, Foods, Lifestyle, Finance, Gaming) with auto-derived read times and SEO-safe unique slugs.
 - **Rich Text Editing**: Integrated **Tiptap** editor with sanitized HTML persistence.
-- **Tactile UI & Animations**: Powered by **GSAP** and **Tailwind CSS**.
+- **Tactile UI & Animations**: Powered by **Tailwind CSS v4**, pure CSS entrance/shimmer animations with `prefers-reduced-motion` support, and selective **GSAP** motion.
 
 ## 🚀 Tech Stack
 

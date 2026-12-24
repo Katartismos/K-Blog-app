@@ -38,7 +38,8 @@ export function createSafeAction<TInput, TOutput>(
 
 export function createSafeAction<TInput, TOutput>(
   schema: z.ZodType<TInput>,
-  handler: (data: TInput, context: { user: any; session: any }) => Promise<TOutput>,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  handler: (data: TInput, context: any) => Promise<TOutput>,
   options: SafeActionOptions = {},
 ) {
   return async (input?: unknown): Promise<ActionResponse<TOutput>> => {
@@ -100,8 +101,8 @@ export function createSafeAction<TInput, TOutput>(
 
       // 4. Action Execution
       const result = await handler(parsed.data, {
-        user: user as any,
-        session: session as any,
+        user: user as User,
+        session: session as Session,
       });
 
       return {

@@ -21,7 +21,13 @@ The pattern where image binaries are uploaded directly from the client's browser
 The security layer provided by `@arcjet/next` running Bot Detection, Web Application Firewall (WAF / Shield), and Sliding Window Rate Limiting (10 requests per 30 seconds) on mutation actions, keyed by user ID (for authenticated sessions) or client IP (for unauthenticated/guest users).
 
 ### Post Repository
-The deepened domain module (`frontend/lib/posts/repository.ts`) that encapsulates post persistence, HTML content sanitization, slug generation and collision deduplication, author/admin authorization checks (`UserContext`), and Cloudinary upload signing behind a small interface (`findByIdentifier`, `generateUploadSignature`, `createPost`, `updatePost`, `deletePost`). Keeps Server Actions as thin, typed adapters.
+The deepened domain module (`frontend/lib/posts/repository.ts`) that encapsulates post persistence, HTML content sanitization, slug generation and collision deduplication, `canManagePost()` authorization checks, best-effort Cloudinary asset cleanup, and Cloudinary upload signing behind a small interface (`findByIdentifier`, `generateUploadSignature`, `createPost`, `updatePost`, `deletePost`). Slugs stay stable on title edits and regenerate only when an explicit `slug` change is passed. Keeps Server Actions as thin, typed adapters.
+
+### Post Permissions (Admin Allowlist)
+The centralized server-only authorization module (`frontend/lib/auth/permissions.ts`) governing who can edit, replace images on, or delete a post (`canManagePost(user, post)`). Admin privileges (`isAdminUser(user)`) are strictly limited to a case-insensitive email allowlist (`process.env.ADMIN_EMAILS`, defaulting to `amaraemenike15@gmail.com` and `kingkatartismos@gmail.com`), ignoring DB `user.role`. Admin emails stay server-side; RSCs send only a `canManage` boolean to client islands.
+
+### Cloudinary Asset Lifecycle
+Best-effort cleanup helpers (`extractCloudinaryPublicId`, `deleteCloudinaryImage`) in `frontend/lib/cloudinary-server.ts` that safely destroy replaced or deleted post images hosted under this app's configured `CLOUDINARY_CLOUD_NAME` **after** the database write succeeds, logging errors without failing the mutation.
 
 ### View Transition Seam
 The presentation transition boundary using matching `viewTransitionName: post-image-${slug}` hooks on article cards and `/blog/[slug]` hero images alongside `::view-transition-*` CSS rules in `app/globals.css`. Filtered home views deduplicate transition names via `disableViewTransitionSlugs` so no two DOM nodes share a name. React 19 `<ViewTransition>` / `experimental.viewTransition` activation is currently deferred.

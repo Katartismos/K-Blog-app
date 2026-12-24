@@ -3,7 +3,11 @@ import { eq, and, ne } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { posts, type Post } from "@/lib/db/schema/posts";
 import { CATEGORY_COLORS } from "@/lib/constants";
-import { generateUploadSignature } from "@/lib/cloudinary-server";
+import { canManagePost } from "@/lib/auth/permissions";
+import {
+  deleteCloudinaryImage,
+  generateUploadSignature,
+} from "@/lib/cloudinary-server";
 
 /**
  * UUID regex for matching database primary keys.
@@ -61,6 +65,7 @@ export interface UpdatePostDTO {
 
 export interface UserContext {
   id: string;
+  email?: string | null;
   role?: string;
 }
 
@@ -210,21 +215,16 @@ export class PostRepository {
       throw new Error(`Post not found with identifier "${idOrSlug}"`);
     }
 
-    const isAuthor = existingPost.userId === user.id;
-    const isAdmin = user.role === "admin";
-    if (!isAuthor && !isAdmin) {
+    if (!canManagePost(user, existingPost)) {
       throw new Error("You are not authorized to update this post.");
     }
 
-    // Determine slug update if title or slug has changed
+    // Keep existing slug stable when editing title; only regenerate on explicit slug change
     let slug = existingPost.slug;
-    if (
-      (input.title && input.title !== existingPost.title) ||
-      (input.slug && input.slug !== existingPost.slug)
-    ) {
+    if (input.slug && input.slug !== existingPost.slug) {
       slug = await generateUniqueSlug(
         input.title || existingPost.title,
-        input.slug || undefined,
+        input.slug,
         existingPost.id,
       );
     }
@@ -275,6 +275,10 @@ export class PostRepository {
       .where(eq(posts.id, existingPost.id))
       .returning();
 
+    if (input.imageUrl && input.imageUrl !== existingPost.imageUrl) {
+      await deleteCloudinaryImage(existingPost.imageUrl);
+    }
+
     return { updatedPost, previousSlug: existingPost.slug };
   }
 
@@ -290,13 +294,12 @@ export class PostRepository {
       throw new Error(`Post not found with identifier "${idOrSlug}"`);
     }
 
-    const isAuthor = existingPost.userId === user.id;
-    const isAdmin = user.role === "admin";
-    if (!isAuthor && !isAdmin) {
+    if (!canManagePost(user, existingPost)) {
       throw new Error("You are not authorized to delete this post.");
     }
 
     await db.delete(posts).where(eq(posts.id, existingPost.id));
+    await deleteCloudinaryImage(existingPost.imageUrl);
 
     return {
       id: existingPost.id,

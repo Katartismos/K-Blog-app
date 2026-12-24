@@ -3,7 +3,7 @@
 Standard domain and architectural vocabulary for K-Blog.
 
 ### Data Access Layer (DAL)
-The isolated internal layer (`frontend/lib/dal/`) responsible for reading from the database using Drizzle ORM and Neon serverless HTTP client. Wrapped with `React.cache()` to provide per-request deduplication within React Server Components and avoid duplicate DB queries.
+The isolated internal layer (`frontend/lib/dal/posts.ts`) responsible for reading from the database using Drizzle ORM and Neon serverless HTTP client. Wrapped with `React.cache()` for per-request deduplication within React Server Components. List and search queries (`getPosts`, `searchPosts`) project `columns: { content: false }`, support optional `limit`, and `getCategoryCounts()` uses SQL `GROUP BY` aggregation. Full HTML `content` is loaded only by `getPostBySlug()`.
 
 ### Action Wrapper
 An in-house higher-order functional pipeline (`frontend/lib/actions/action-wrapper.ts`) that secures Server Actions. Enforces Zod schema validation, optional authentication checks via Better Auth, and security / rate-limiting policies via Arcjet before executing business logic. Returns typed responses `{ success: true, data } | { success: false, error }` to avoid unhandled boundary crashes.
@@ -19,3 +19,15 @@ The pattern where image binaries are uploaded directly from the client's browser
 
 ### Arcjet Live Defense
 The security layer provided by `@arcjet/next` running Bot Detection, Web Application Firewall (WAF / Shield), and Sliding Window Rate Limiting (10 requests per 30 seconds) on mutation actions, keyed by user ID (for authenticated sessions) or client IP (for unauthenticated/guest users).
+
+### Post Repository
+The deepened domain module (`frontend/lib/posts/repository.ts`) that encapsulates post persistence, HTML content sanitization, slug generation and collision deduplication, author/admin authorization checks (`UserContext`), and Cloudinary upload signing behind a small interface (`findByIdentifier`, `generateUploadSignature`, `createPost`, `updatePost`, `deletePost`). Keeps Server Actions as thin, typed adapters.
+
+### View Transition Seam
+The presentation transition boundary using matching `viewTransitionName: post-image-${slug}` hooks on article cards and `/blog/[slug]` hero images alongside `::view-transition-*` CSS rules in `app/globals.css`. Filtered home views deduplicate transition names via `disableViewTransitionSlugs` so no two DOM nodes share a name. React 19 `<ViewTransition>` / `experimental.viewTransition` activation is currently deferred.
+
+### Streaming Skeletons
+Geometry-matched, GPU-composited shimmering placeholders shared from `components/SkeletonShell.tsx` (`HeaderSkeleton`, `FeaturedSectionSkeleton`, `CategoryTabsSkeleton`, `SidebarSkeleton`) and `components/ArticleSkeleton.tsx`. Used across independent `<Suspense>` boundaries in `app/page.tsx` and route loading files (`app/loading.tsx`, `app/others/loading.tsx`, `app/blog/[slug]/loading.tsx`) to prevent layout shift.
+
+### Live Search
+The instant search flow combining `GET /api/search?q=...` (`app/api/search/route.ts`), `searchPosts()` in `lib/dal/posts.ts`, the debounced `Cmd/Ctrl+K` dropdown in `components/Header.tsx` (with `AbortController` cancellation and keyboard navigation), and URL-driven `/?q=...` results in `app/page.tsx`.

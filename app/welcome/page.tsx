@@ -28,7 +28,7 @@ export default async function WelcomePage() {
   }
 
   // Fetch posts directly from DAL to optionally show the latest post on the preview card
-  const posts = await getPosts();
+  const posts = await getPosts(undefined, undefined, 1);
   const previewArticle = posts.length > 0 ? serializePost(posts[0]) : null;
 
   return <WelcomeClient previewArticle={previewArticle} />;

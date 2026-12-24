@@ -15,7 +15,7 @@ import { useRef } from "react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
 import Image from "next/image";
-import { Facebook, Twitter, Instagram, Linkedin } from "lucide-react";
+import { FaXTwitter, FaInstagram, FaLinkedin } from "react-icons/fa6";
 
 const Footer = () => {
   const footerRef = useRef(null);
@@ -35,6 +35,11 @@ const Footer = () => {
     },
     { scope: footerRef },
   );
+
+  const quickLinks = [
+    { name: "About Us", href: "https://katartismos.vercel.app" },
+    { name: "Contact", href: "https://katartismos.vercel.app/#contact" },
+  ];
 
   return (
     <footer className="bg-gray-900 text-white mt-16" ref={footerRef}>
@@ -62,13 +67,13 @@ const Footer = () => {
           <div className="col-span-3 md:col-span-4 flex justify-between md:justify-end space-x-8 lg:space-x-12">
             <div className="space-y-2">
               <h5 className="font-semibold text-gray-300">Quick Links</h5>
-              {["About Us", "Contact", "Categories"].map((link) => (
+              {quickLinks.map((link) => (
                 <a
-                  key={link}
-                  href="#"
+                  key={link.name}
+                  href={link.href}
                   className="block text-sm text-gray-400 hover:text-amber-500 transition"
                 >
-                  {link}
+                  {link.name}
                 </a>
               ))}
             </div>
@@ -93,22 +98,24 @@ const Footer = () => {
         <div className="flex flex-col md:flex-row justify-between items-center text-sm text-gray-500">
           <p>&copy; 2026 K-BLOG. All rights reserved.</p>
           <div className="flex space-x-4 mt-4 md:mt-0">
-            <Facebook
-              size={20}
-              className="social-icon hover:text-amber-500 transition cursor-pointer"
-            />
-            <Twitter
-              size={20}
-              className="social-icon hover:text-amber-500 transition cursor-pointer"
-            />
-            <Instagram
-              size={20}
-              className="social-icon hover:text-amber-500 transition cursor-pointer"
-            />
-            <Linkedin
-              size={20}
-              className="social-icon hover:text-amber-500 transition cursor-pointer"
-            />
+            <a href="https://x.com/Amara_Emenike">
+              <FaXTwitter
+                size={20}
+                className="social-icon hover:text-amber-500 transition cursor-pointer"
+              />
+            </a>
+            <a href="https://www.instagram.com/katar_tismos">
+              <FaInstagram
+                size={20}
+                className="social-icon hover:text-amber-500 transition cursor-pointer"
+              />
+            </a>
+            <a href="https://www.linkedin.com/in/amara-emenike">
+              <FaLinkedin
+                size={20}
+                className="social-icon hover:text-amber-500 transition cursor-pointer"
+              />
+            </a>
           </div>
         </div>
       </div>

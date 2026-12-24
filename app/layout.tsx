@@ -11,7 +11,6 @@
 import type { Metadata } from "next";
 import { Archivo, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import WhiteScreenTransition from "@/components/WhiteScreenTransition";
 import ScrollToTopButton from "@/components/ScrollToTopButton";
 import SessionWrapper from "@/components/SessionWrapper";
 
@@ -73,9 +72,6 @@ export default function RootLayout({
       >
         {/* SessionWrapper provides authentication context to the entire app */}
         <SessionWrapper>
-          {/* Animated page transition overlay */}
-          <WhiteScreenTransition />
-          
           {/* The actual page content */}
           {children}
           

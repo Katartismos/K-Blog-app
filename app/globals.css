@@ -145,6 +145,12 @@ body {
     opacity: 1 !important;
     transform: none !important;
   }
+
+  .profile-dropdown-menu,
+  .profile-dropdown-menu[data-state="open"] {
+    transition: none !important;
+    transform: none !important;
+  }
 }
 
 /* ─── Card Micro-Interactions (Strictly no borders, no rings) ──────────────── */
@@ -236,6 +242,31 @@ body {
     rgba(255, 255, 255, 0.08) 60%,
     rgba(255, 255, 255, 0)
   );
+}
+
+/* ─── Profile Dropdown Menu (Originates from & recedes into avatar icon) ──── */
+.profile-dropdown-menu {
+  transform-origin: calc(100% - 18px) -8px;
+  will-change: transform, opacity;
+  opacity: 0;
+  transform: translate3d(0, -6px, 0) scale(0.86);
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 180ms cubic-bezier(0.4, 0, 1, 1),
+    transform 200ms cubic-bezier(0.4, 0, 1, 1),
+    visibility 0ms linear 200ms;
+}
+
+.profile-dropdown-menu[data-state="open"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0ms linear 0ms;
 }
 
 

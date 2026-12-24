@@ -1,45 +1,61 @@
 /**
  * Welcome Client Component
  *
- * Implements the "App Welcome and Onboarding Page" based on Google Stitch design.
- * Features:
- * - Brand header with logo, dark/light theme switch, and quick guest entry CTA
- * - Left editorial pitch with dynamic category tags and article preview card
- * - Right authentication card with Google OAuth and Email/Password sign-in & registration
- * - Guest mode access ("Continue as Guest")
- * - GSAP entrance animations and responsive layout
+ * Route: /welcome
+ * Two-part split authentication & onboarding card:
+ * - Left panel: Inset full-bleed photograph (public/welcome.jpeg) with a quiet
+ *   brand lockup (latest-post preview overlay archived for future reuse).
+ * - Right panel: Clean Sign In / Create Account form preserving Google OAuth,
+ *   email/password credentials, stay signed in, terms agreement, forgot password
+ *   guidance, and guest entry.
  */
 
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { gsap } from "gsap";
-import { useGSAP } from "@gsap/react";
 import {
   Sun,
   Moon,
   Eye,
   EyeClosed,
-  ArrowRight,
-  ChevronRight,
   Loader2,
-  Sparkles,
-  BookOpen,
+  Check,
+  ArrowRight,
 } from "lucide-react";
 import { signIn, signUp } from "@/lib/auth-client";
-import { CATEGORY_COLORS, type Article } from "@/lib/constants";
+import type { Article } from "@/lib/constants";
 
 interface WelcomeClientProps {
   previewArticle?: Article | null;
 }
 
-export default function WelcomeClient({ previewArticle }: WelcomeClientProps) {
+function subscribeToTheme(callback: () => void) {
+  const observer = new MutationObserver(callback);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["class"],
+  });
+  return () => observer.disconnect();
+}
+
+function getIsDarkSnapshot() {
+  return document.documentElement.classList.contains("dark");
+}
+
+function getIsDarkServerSnapshot() {
+  return false;
+}
+
+export default function WelcomeClient(
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _props: WelcomeClientProps,
+) {
   const router = useRouter();
 
-  // Tab & Form State
+  // Auth mode & form state
   const [authMode, setAuthMode] = useState<"signin" | "register">("signin");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -48,111 +64,54 @@ export default function WelcomeClient({ previewArticle }: WelcomeClientProps) {
   const [rememberMe, setRememberMe] = useState(true);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
 
-  // Status & Feedback
+  // Status & feedback
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+  const [infoMsg, setInfoMsg] = useState("");
 
-  // Theme State
-  const [isDark, setIsDark] = useState(false);
+  // Synced theme state without setState-in-effect
+  const isDark = useSyncExternalStore(
+    subscribeToTheme,
+    getIsDarkSnapshot,
+    getIsDarkServerSnapshot,
+  );
 
-  // Animation Refs
-  const containerRef = useRef<HTMLDivElement>(null);
-  const headerRef = useRef<HTMLElement>(null);
-  const heroRef = useRef<HTMLElement>(null);
-  const authCardRef = useRef<HTMLElement>(null);
-  const toggleIconRef = useRef<HTMLDivElement>(null);
-
-  // Detect current theme on mount
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const isDarkTheme = document.documentElement.classList.contains("dark");
-      const timer = setTimeout(() => {
-        setIsDark(isDarkTheme);
-      }, 0);
-      return () => clearTimeout(timer);
-    }
-  }, []);
-
-  // Theme Toggle with GSAP rotation
   const toggleTheme = () => {
     const nextDark = !isDark;
-    if (toggleIconRef.current) {
-      gsap.fromTo(
-        toggleIconRef.current,
-        { rotate: 0, scale: 1 },
-        {
-          rotate: 180,
-          scale: 0,
-          duration: 0.15,
-          ease: "power2.in",
-          onComplete: () => {
-            setIsDark(nextDark);
-            if (nextDark) {
-              document.documentElement.classList.add("dark");
-              localStorage.theme = "dark";
-            } else {
-              document.documentElement.classList.remove("dark");
-              localStorage.theme = "light";
-            }
-            gsap.fromTo(
-              toggleIconRef.current,
-              { rotate: -180, scale: 0 },
-              { rotate: 0, scale: 1, duration: 0.25, ease: "back.out(1.5)" },
-            );
-          },
-        },
-      );
+    if (nextDark) {
+      document.documentElement.classList.add("dark");
+      localStorage.theme = "dark";
     } else {
-      setIsDark(nextDark);
-      if (nextDark) {
-        document.documentElement.classList.add("dark");
-        localStorage.theme = "dark";
-      } else {
-        document.documentElement.classList.remove("dark");
-        localStorage.theme = "light";
-      }
+      document.documentElement.classList.remove("dark");
+      localStorage.theme = "light";
     }
   };
 
-  // GSAP Entrance Animations
-  useGSAP(
-    () => {
-      gsap.fromTo(
-        headerRef.current,
-        { y: -30, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.6, ease: "power3.out" },
-      );
+  const clearFeedback = () => {
+    setErrorMsg("");
+    setSuccessMsg("");
+    setInfoMsg("");
+  };
 
-      gsap.fromTo(
-        heroRef.current,
-        { x: -30, opacity: 0 },
-        { x: 0, opacity: 1, duration: 0.7, delay: 0.2, ease: "power3.out" },
-      );
-
-      gsap.fromTo(
-        authCardRef.current,
-        { x: 30, opacity: 0 },
-        { x: 0, opacity: 1, duration: 0.7, delay: 0.3, ease: "power3.out" },
-      );
-    },
-    { scope: containerRef },
-  );
+  const switchMode = (nextMode: "signin" | "register") => {
+    setAuthMode(nextMode);
+    clearFeedback();
+  };
 
   // Guest entry handler
   const handleContinueAsGuest = () => {
-    // Set guest_mode cookie valid for 30 days
     document.cookie = "guest_mode=true; path=/; max-age=2592000; SameSite=Lax";
     router.push("/");
     router.refresh();
   };
 
-  // Google Social Sign In
+  // Google social sign-in
   const handleGoogleSignIn = async () => {
     try {
       setIsGoogleLoading(true);
-      setErrorMsg("");
+      clearFeedback();
       await signIn.social({
         provider: "google",
         callbackURL: window.location.origin + "/",
@@ -164,11 +123,10 @@ export default function WelcomeClient({ previewArticle }: WelcomeClientProps) {
     }
   };
 
-  // Form Submission (Sign In or Sign Up)
+  // Email/password submit handler (Sign In or Register)
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg("");
-    setSuccessMsg("");
+    clearFeedback();
     setIsLoading(true);
 
     try {
@@ -186,14 +144,12 @@ export default function WelcomeClient({ previewArticle }: WelcomeClientProps) {
           );
           setIsLoading(false);
         } else {
-          // Clear guest cookie if any
           document.cookie =
             "guest_mode=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
           router.push("/");
           router.refresh();
         }
       } else {
-        // Register flow
         if (!agreedToTerms) {
           setErrorMsg(
             "Please agree to the Terms of Service to create an account.",
@@ -213,9 +169,8 @@ export default function WelcomeClient({ previewArticle }: WelcomeClientProps) {
           setIsLoading(false);
         } else {
           setSuccessMsg(
-            "Account created successfully! Taking you to the feed...",
+            "Account created successfully. Taking you to the feed...",
           );
-          // Clear guest cookie if any
           document.cookie =
             "guest_mode=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
           setTimeout(() => {
@@ -231,475 +186,412 @@ export default function WelcomeClient({ previewArticle }: WelcomeClientProps) {
     }
   };
 
-  const categories = [
-    { name: "GAMING", color: CATEGORY_COLORS["GAMING"] || "bg-violet-600" },
-    { name: "LIFESTYLE", color: CATEGORY_COLORS["LIFESTYLE"] || "bg-lime-600" },
-    { name: "FOODS", color: CATEGORY_COLORS["FOODS"] || "bg-orange-600" },
-    {
-      name: "TECHNOLOGY",
-      color: CATEGORY_COLORS["TECHNOLOGY"] || "bg-indigo-600",
-    },
-    { name: "TRAVEL", color: CATEGORY_COLORS["TRAVEL"] || "bg-sky-500" },
-  ];
+  const handleForgotPassword = () => {
+    setErrorMsg("");
+    setSuccessMsg("");
+    setInfoMsg(
+      "Password reset links are not enabled yet. Sign in with Google or contact the site administrator for help.",
+    );
+  };
+
+  // ARCHIVED: Latest-post preview category label
+  // const categoryLabel = previewArticle?.category
+  //   ? previewArticle.category.charAt(0).toUpperCase() +
+  //     previewArticle.category.slice(1).toLowerCase()
+  //   : "Editorial";
 
   return (
-    <div
-      ref={containerRef}
-      className="min-h-screen flex flex-col bg-white dark:bg-slate-950 text-gray-900 dark:text-gray-100 selection:bg-amber-700 selection:text-white transition-colors duration-300 relative overflow-hidden"
-    >
-      {/* Subtle Warm Aura Backdrop Glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
-      >
-        <div className="absolute -top-40 -left-40 w-150 h-150 rounded-full bg-amber-500/10 dark:bg-amber-500/5 blur-[120px]" />
-        <div className="absolute top-1/2 -right-40 w-125 h-125 rounded-full bg-orange-500/10 dark:bg-orange-500/5 blur-[120px]" />
-      </div>
+    <div className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 lg:p-10 bg-[#f3f1ed] dark:bg-[#0b0c0f] text-stone-900 dark:text-stone-100 selection:bg-amber-700 selection:text-white transition-colors duration-300">
+      <main className="animate-entrance w-full max-w-5xl rounded-3xl bg-white dark:bg-[#141518] border border-stone-200/90 dark:border-white/10 shadow-2xl shadow-stone-900/10 dark:shadow-black/60 p-3 flex flex-col lg:flex-row">
+        {/* Left panel: Inset atmospheric photograph */}
+        <section
+          aria-label="K-Blog featured showcase"
+          className="relative w-full lg:w-1/2 h-48 sm:h-68 lg:h-auto lg:min-h-[600px] rounded-2xl overflow-hidden shrink-0 bg-stone-900"
+        >
+          <Image
+            src="/welcome.jpeg"
+            alt="Sunlit open book resting on a wooden table beside a garden window"
+            fill
+            priority
+            sizes="(max-width: 1024px) 100vw, 50vw"
+            className="object-cover object-center"
+          />
 
-      {/* BEGIN: Header */}
-      <header
-        ref={headerRef}
-        className="w-full border-b border-gray-200 dark:border-slate-800/80 bg-white/90 dark:bg-slate-950/90 backdrop-blur-md sticky top-0 z-40"
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-          {/* Brand Logo */}
+          {/* Subtle top scrim for brand legibility */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-28 bg-linear-to-b from-black/50 via-black/20 to-transparent pointer-events-none"
+          />
+
+          {/* Quiet top-left brand lockup */}
           <Link
             href="/welcome"
-            className="flex items-center space-x-2.5 group transition-transform focus:outline-none"
+            className="absolute top-4 left-4 sm:top-5 sm:left-5 inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-black/30 backdrop-blur-md border border-white/15 text-white hover:bg-black/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           >
             <Image
               src="/k-blog-icon.png"
-              alt="K-Blog Logo"
-              width={38}
-              height={38}
+              alt="K-Blog logo"
+              width={24}
+              height={24}
               priority
-              className="w-10 h-10 object-contain shrink-0 transform group-hover:scale-105 transition-transform duration-200"
+              className="w-6 h-6 object-contain shrink-0"
             />
-            <span className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-white font-sans">
-              K-BLOG
+            <span className="text-sm font-semibold tracking-tight leading-none">
+              K-Blog
             </span>
           </Link>
 
-          {/* Quick Header Actions */}
-          <div className="flex items-center space-x-3 sm:space-x-4">
-            {/* Theme Toggle Button */}
-            <button
-              onClick={toggleTheme}
-              className="p-2.5 rounded-full text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors focus:outline-none focus:ring-2 focus:ring-amber-600/30 w-10 h-10 flex items-center justify-center cursor-pointer"
-              aria-label="Toggle Theme"
-              type="button"
-            >
-              <div
-                ref={toggleIconRef}
-                className="flex items-center justify-center w-full h-full"
-              >
-                {isDark ? (
-                  <Sun size={20} className="text-amber-500" />
-                ) : (
-                  <Moon size={20} className="text-gray-600" />
-                )}
-              </div>
-            </button>
-
-            {/* Fast Guest Entry CTA */}
-            <button
-              onClick={handleContinueAsGuest}
-              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-gray-800 dark:text-gray-200 hover:text-amber-800 dark:hover:text-amber-400 bg-gray-50 dark:bg-slate-900 hover:bg-amber-100 dark:hover:bg-amber-950/40 px-3.5 sm:px-4 py-2 rounded-full border border-gray-200 dark:border-slate-800 hover:border-amber-400 dark:hover:border-amber-700 transition-all focus:outline-none focus:ring-2 focus:ring-amber-600/30 cursor-pointer shadow-sm"
-              type="button"
-            >
-              <span>Continue as Guest</span>
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </header>
-      {/* END: Header */}
-
-      {/* BEGIN: Main Content Area */}
-      <main className="grow flex items-center justify-center py-10 lg:py-16 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-center">
-          {/* BEGIN: Left Editorial Pitch */}
-          <section
-            ref={heroRef}
-            className="lg:col-span-6 flex flex-col justify-center text-left space-y-6"
-          >
-            {/* Brand Eyebrow */}
-            <div className="inline-flex items-center gap-2 self-start bg-amber-50 dark:bg-amber-950/40 border border-amber-500 dark:border-amber-800/60 px-3.5 py-1.5 rounded-full text-amber-700 dark:text-amber-700 text-xs font-bold tracking-wide uppercase shadow-xs">
-              <span className="w-2 h-2 rounded-full bg-amber-700 dark:bg-amber-600 animate-pulse" />
-              Editorial Community & Stories
-            </div>
-
-            {/* Main Headline */}
-            <h1 className="text-3xl sm:text-5xl lg:text-[2.85rem] font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.18]">
-              Discover ideas, stories, and deep perspectives.
-            </h1>
-
-            {/* Subtitle */}
-            <p className="text-gray-600 dark:text-gray-300 text-base sm:text-lg leading-relaxed max-w-xl">
-              Join readers and thought leaders uncovering curated journalism
-              across modern technology, mindful living, culinary arts, and
-              travel journeys.
-            </p>
-
-            {/* Category Badges */}
-            <div className="pt-1 flex flex-wrap gap-2 items-center">
-              <span className="text-xs font-bold uppercase tracking-wide text-gray-400 dark:text-gray-500 mr-1">
-                Trending:
-              </span>
-              {categories.map((cat) => (
-                <span
-                  key={cat.name}
-                  className={`inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-bold text-white shadow-xs ${cat.color}`}
-                >
-                  {cat.name}
-                </span>
-              ))}
-            </div>
-
-            {/* Sample/Featured Article Preview Card */}
-            <div className="mt-4 p-4 rounded-2xl border border-gray-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/70 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow flex items-start gap-4">
-              <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 shrink-0 flex items-center justify-center text-xl border border-amber-100 dark:border-amber-900/40">
-                {previewArticle?.category === "TECHNOLOGY" ? (
-                  <Sparkles className="w-6 h-6 text-amber-600" />
-                ) : (
-                  <BookOpen className="w-6 h-6 text-amber-600" />
-                )}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-green-100 dark:bg-green-950/60 text-green-800 dark:text-green-300">
-                    {previewArticle?.category || "LIFESTYLE"}
-                  </span>
-                  <span className="text-xs text-gray-400 dark:text-gray-500">
-                    • {previewArticle?.readTime || "2 min read"}
-                  </span>
+          {/* ARCHIVED: Latest-post preview overlay (kept for future reuse)
+          <div className="hidden sm:block absolute inset-x-0 bottom-0 pt-20 pb-4 px-4 sm:pb-5 sm:px-5 bg-linear-to-t from-black/75 via-black/30 to-transparent">
+            <div className="rounded-2xl bg-black/45 backdrop-blur-md border border-white/15 p-3.5 sm:p-4 text-white">
+              {previewArticle ? (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-white/75">
+                    <span>{categoryLabel}</span>
+                    <span>{previewArticle.readTime || "2 min read"}</span>
+                  </div>
+                  <h2 className="text-sm sm:text-[15px] font-semibold leading-snug line-clamp-1">
+                    {previewArticle.title}
+                  </h2>
+                  <p className="text-xs text-white/75 leading-relaxed line-clamp-2">
+                    {previewArticle.excerpt}
+                  </p>
                 </div>
-                <h4 className="text-sm font-bold text-gray-900 dark:text-white truncate">
-                  {previewArticle?.title || "Health is Wealth"}
-                </h4>
-                <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 mt-0.5">
-                  {previewArticle?.excerpt ||
-                    "A brief explanation of why health can never be traded for anything."}
+              ) : (
+                <p className="text-xs sm:text-sm text-white/85 leading-relaxed">
+                  Curated essays and stories across technology, culture, food,
+                  and travel.
                 </p>
-              </div>
+              )}
             </div>
-          </section>
-          {/* END: Left Editorial Pitch */}
+          </div>
+          */}
+        </section>
 
-          {/* BEGIN: Right Auth Card */}
-          <section
-            ref={authCardRef}
-            className="lg:col-span-6 w-full max-w-md mx-auto"
+        {/* Right panel: Authentication form */}
+        <section className="relative w-full lg:w-1/2 px-5 py-6 sm:px-10 sm:py-10 lg:px-12 lg:py-12 flex flex-col justify-center">
+          {/* Theme toggle in top-right corner */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+            className="absolute top-4 right-4 sm:top-5 sm:right-5 w-9 h-9 rounded-full flex items-center justify-center text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 cursor-pointer"
           >
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xl shadow-gray-900/5 dark:shadow-slate-950/50 p-6 sm:p-8 relative">
-              {/* Tab Switcher */}
+            <span
+              className={`flex items-center justify-center transition-transform duration-300 ${
+                isDark ? "rotate-0" : "-rotate-12"
+              }`}
+            >
+              {isDark ? (
+                <Sun className="w-4 h-4 text-amber-400" />
+              ) : (
+                <Moon className="w-4 h-4 text-stone-600" />
+              )}
+            </span>
+          </button>
+
+          <div className="w-full max-w-sm mx-auto">
+            {/* Heading */}
+            <div className="mb-7 pr-8">
+              <h1 className="text-2xl sm:text-[1.7rem] font-bold tracking-tight text-stone-900 dark:text-white">
+                {authMode === "signin"
+                  ? "Sign in to your account"
+                  : "Create your account"}
+              </h1>
+              <p className="mt-1.5 text-sm text-stone-500 dark:text-stone-400">
+                {authMode === "signin"
+                  ? "Enter your credentials to access your account"
+                  : "Join K-Blog to write, publish, and explore stories"}
+              </p>
+            </div>
+
+            {/* Inline feedback banners */}
+            {errorMsg && (
               <div
-                className="flex border-b border-gray-200 dark:border-slate-800 mb-6"
-                role="tablist"
+                role="alert"
+                className="mb-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs font-medium"
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={authMode === "signin"}
-                  onClick={() => {
-                    setAuthMode("signin");
-                    setErrorMsg("");
-                    setSuccessMsg("");
-                  }}
-                  className={`flex-1 pb-3 text-center transition-all focus:outline-none cursor-pointer ${
-                    authMode === "signin"
-                      ? "text-md font-semibold border-b-2 border-amber-700 dark:border-amber-500 text-gray-900 dark:text-white"
-                      : "text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-                  }`}
-                >
-                  Sign In
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={authMode === "register"}
-                  onClick={() => {
-                    setAuthMode("register");
-                    setErrorMsg("");
-                    setSuccessMsg("");
-                  }}
-                  className={`flex-1 pb-3 text-center transition-all focus:outline-none cursor-pointer ${
-                    authMode === "register"
-                      ? "text-md font-semibold border-b-2 border-amber-700 dark:border-amber-500 text-gray-900 dark:text-white"
-                      : "text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-                  }`}
-                >
-                  Create Account
-                </button>
+                {errorMsg}
               </div>
-
-              {/* Feedback Alerts */}
-              {errorMsg && (
-                <div className="mb-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs font-medium animate-in fade-in">
-                  {errorMsg}
-                </div>
-              )}
-              {successMsg && (
-                <div className="mb-4 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-xs font-medium animate-in fade-in">
-                  {successMsg}
-                </div>
-              )}
-
-              {/* Google Social Sign-in Button */}
-              <button
-                type="button"
-                onClick={handleGoogleSignIn}
-                disabled={isGoogleLoading || isLoading}
-                className="w-full flex items-center justify-center gap-3 py-2.5 px-4 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl hover:bg-gray-50 dark:hover:bg-slate-750 text-gray-800 dark:text-gray-100 font-semibold text-sm transition-all focus:outline-none focus:ring-2 focus:ring-amber-600/30 shadow-xs cursor-pointer active:scale-[0.99] disabled:opacity-60"
+            )}
+            {successMsg && (
+              <div
+                role="status"
+                className="mb-4 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-xs font-medium"
               >
-                {isGoogleLoading ? (
-                  <Loader2 className="w-5 h-5 animate-spin text-amber-700 dark:text-amber-400" />
-                ) : (
-                  <svg
-                    aria-hidden="true"
-                    className="w-5 h-5"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                      fill="#4285F4"
-                    />
-                    <path
-                      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                      fill="#34A853"
-                    />
-                    <path
-                      d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                      fill="#FBBC05"
-                    />
-                    <path
-                      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                      fill="#EA4335"
-                    />
-                  </svg>
-                )}
-                <span>
-                  {authMode === "signin"
-                    ? "Continue with Google"
-                    : "Sign up with Google"}
-                </span>
-              </button>
-
-              {/* Divider */}
-              <div className="relative flex items-center justify-center my-6">
-                <div className="border-t border-gray-200 dark:border-slate-800 w-full" />
-                <span className="bg-white dark:bg-slate-900 px-3 text-xs uppercase font-semibold tracking-wider text-gray-400 dark:text-gray-500 absolute">
-                  or email
-                </span>
+                {successMsg}
               </div>
+            )}
+            {infoMsg && (
+              <div
+                role="status"
+                className="mb-4 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-amber-900 dark:text-amber-200 text-xs leading-relaxed"
+              >
+                {infoMsg}
+              </div>
+            )}
 
-              {/* Email/Password Authentication Form */}
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {/* Full Name field (smoothly animated collapse/expand) */}
-                <div
-                  style={{
-                    gridTemplateRows: authMode === "register" ? "1fr" : "0fr",
-                  }}
-                  className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${
-                    authMode === "register"
-                      ? "opacity-100"
-                      : "opacity-0 pointer-events-none"
-                  }`}
+            {/* Google OAuth button */}
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={isGoogleLoading || isLoading}
+              className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl bg-stone-100/90 dark:bg-[#1c1d22] border border-stone-200 dark:border-white/10 hover:bg-stone-200/70 dark:hover:bg-[#24262d] text-stone-800 dark:text-stone-100 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600/50 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {isGoogleLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin text-amber-700 dark:text-amber-400" />
+              ) : (
+                <svg
+                  aria-hidden="true"
+                  className="w-4 h-4 shrink-0"
+                  viewBox="0 0 24 24"
                 >
-                  <div className="overflow-hidden">
-                    <div className="pb-0.5">
-                      <label
-                        htmlFor="fullName"
-                        className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5"
-                      >
-                        Full Name <span className="text-red-600">*</span>
-                      </label>
-                      <input
-                        id="fullName"
-                        name="fullName"
-                        type="text"
-                        required={authMode === "register"}
-                        tabIndex={authMode === "register" ? 0 : -1}
-                        placeholder="e.g. John Doe"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-amber-700 dark:focus:border-amber-500 focus:ring-2 focus:ring-amber-700/20 transition-colors focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Email Input */}
-                <div>
-                  <label
-                    htmlFor="emailInput"
-                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5"
-                  >
-                    Email <span className="text-red-600">*</span>
-                  </label>
-                  <input
-                    id="emailInput"
-                    name="email"
-                    type="email"
-                    required
-                    placeholder="name@domain.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-amber-700 dark:focus:border-amber-500 focus:ring-2 focus:ring-amber-700/20 transition-colors focus:outline-none"
+                  <path
+                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                    fill="#4285F4"
                   />
-                </div>
+                  <path
+                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                    fill="#34A853"
+                  />
+                  <path
+                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                    fill="#FBBC05"
+                  />
+                  <path
+                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+                    fill="#EA4335"
+                  />
+                </svg>
+              )}
+              <span>
+                {authMode === "signin"
+                  ? "Continue with Google"
+                  : "Sign up with Google"}
+              </span>
+            </button>
 
-                {/* Password Input */}
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
+            {/* Hairline divider */}
+            <div className="my-5 flex items-center gap-3">
+              <div className="h-px flex-1 bg-stone-200 dark:bg-white/10" />
+              <span className="text-xs text-stone-400 dark:text-stone-500">
+                Or
+              </span>
+              <div className="h-px flex-1 bg-stone-200 dark:bg-white/10" />
+            </div>
+
+            {/* Credentials form */}
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Collapsible Full Name field (register mode) */}
+              <div
+                style={{
+                  gridTemplateRows: authMode === "register" ? "1fr" : "0fr",
+                }}
+                className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${
+                  authMode === "register"
+                    ? "opacity-100"
+                    : "opacity-0 pointer-events-none"
+                }`}
+              >
+                <div className="overflow-hidden">
+                  <div className="pb-0.5">
                     <label
-                      htmlFor="passwordInput"
-                      className="text-sm font-medium text-gray-700 dark:text-gray-300"
+                      htmlFor="fullName"
+                      className="block text-xs font-medium text-stone-600 dark:text-stone-400 mb-1.5"
                     >
-                      Password <span className="text-red-600">*</span>
+                      Full name
                     </label>
-                    {authMode === "signin" && (
-                      <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer">
-                        Forgot?
-                      </span>
-                    )}
-                  </div>
-                  <div className="relative">
                     <input
-                      id="passwordInput"
-                      name="password"
-                      type={showPassword ? "text" : "password"}
-                      required
-                      placeholder="••••••••"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full px-3.5 py-2.5 pr-10 text-sm rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-amber-700 dark:focus:border-amber-500 focus:ring-2 focus:ring-amber-700/20 transition-colors focus:outline-none"
+                      id="fullName"
+                      name="fullName"
+                      type="text"
+                      autoComplete="name"
+                      required={authMode === "register"}
+                      tabIndex={authMode === "register" ? 0 : -1}
+                      placeholder="John Doe"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-stone-100/80 dark:bg-[#1c1d22] border border-stone-200 dark:border-white/10 text-stone-900 dark:text-white placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-700 dark:focus:border-[#d96b27] focus:ring-2 focus:ring-amber-700/20 dark:focus:ring-[#d96b27]/25 transition-colors focus:outline-none"
                     />
+                  </div>
+                </div>
+              </div>
+
+              {/* Email input */}
+              <div>
+                <label
+                  htmlFor="emailInput"
+                  className="block text-xs font-medium text-stone-600 dark:text-stone-400 mb-1.5"
+                >
+                  Email address
+                </label>
+                <input
+                  id="emailInput"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  placeholder="name@domain.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-stone-100/80 dark:bg-[#1c1d22] border border-stone-200 dark:border-white/10 text-stone-900 dark:text-white placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-700 dark:focus:border-[#d96b27] focus:ring-2 focus:ring-amber-700/20 dark:focus:ring-[#d96b27]/25 transition-colors focus:outline-none"
+                />
+              </div>
+
+              {/* Password input */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label
+                    htmlFor="passwordInput"
+                    className="text-xs font-medium text-stone-600 dark:text-stone-400"
+                  >
+                    Password
+                  </label>
+                  {authMode === "signin" && (
                     <button
                       type="button"
-                      aria-label="Toggle password visibility"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 focus:outline-none cursor-pointer"
+                      onClick={handleForgotPassword}
+                      className="text-xs font-medium text-amber-700 dark:text-[#e07234] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 rounded cursor-pointer"
                     >
-                      {showPassword ? (
-                        <EyeClosed className="w-4 h-4" />
-                      ) : (
-                        <Eye className="w-4 h-4" />
-                      )}
+                      Forgot password?
                     </button>
-                  </div>
+                  )}
                 </div>
+                <div className="relative">
+                  <input
+                    id="passwordInput"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete={
+                      authMode === "signin" ? "current-password" : "new-password"
+                    }
+                    required
+                    placeholder="Enter password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full px-3.5 py-2.5 pr-10 text-sm rounded-xl bg-stone-100/80 dark:bg-[#1c1d22] border border-stone-200 dark:border-white/10 text-stone-900 dark:text-white placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:border-amber-700 dark:focus:border-[#d96b27] focus:ring-2 focus:ring-amber-700/20 dark:focus:ring-[#d96b27]/25 transition-colors focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 focus-visible:outline-none cursor-pointer"
+                  >
+                    {showPassword ? (
+                      <EyeClosed className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
 
-                {/* Contextual Checkbox */}
-                <div className="flex items-center justify-between pt-1">
-                  {authMode === "signin" ? (
-                    <label className="flex items-center gap-2 cursor-pointer select-none">
+              {/* Contextual checkbox */}
+              <div className="pt-0.5">
+                {authMode === "signin" ? (
+                  <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                    <span className="relative flex items-center justify-center">
                       <input
                         type="checkbox"
                         checked={rememberMe}
                         onChange={(e) => setRememberMe(e.target.checked)}
-                        className="w-4 h-4 rounded border-gray-300 dark:border-slate-700 text-amber-700 focus:ring-amber-600/30 transition cursor-pointer"
+                        className="peer sr-only"
                       />
-                      <span className="text-xs font-medium text-gray-600 dark:text-gray-400">
-                        Remember me
+                      <span className="w-4 h-4 rounded border border-stone-300 dark:border-white/20 bg-stone-100 dark:bg-[#1c1d22] peer-checked:bg-amber-700 dark:peer-checked:bg-[#d96b27] peer-checked:border-amber-700 dark:peer-checked:border-[#d96b27] peer-focus-visible:ring-2 peer-focus-visible:ring-amber-600/50 transition-colors flex items-center justify-center">
+                        <Check
+                          className={`w-3 h-3 text-white stroke-[3] transition-opacity ${
+                            rememberMe ? "opacity-100" : "opacity-0"
+                          }`}
+                        />
                       </span>
-                    </label>
-                  ) : (
-                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                    </span>
+                    <span className="text-xs text-stone-600 dark:text-stone-300">
+                      Stay signed in
+                    </span>
+                  </label>
+                ) : (
+                  <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                    <span className="relative flex items-center justify-center">
                       <input
                         type="checkbox"
                         checked={agreedToTerms}
                         onChange={(e) => setAgreedToTerms(e.target.checked)}
                         required
-                        className="w-4 h-4 rounded border-gray-300 dark:border-slate-700 text-amber-700 focus:ring-amber-600/30 transition cursor-pointer"
+                        className="peer sr-only"
                       />
-                      <span className="text-xs font-medium text-gray-600 dark:text-gray-400">
-                        I agree to the Terms of Service
+                      <span className="w-4 h-4 rounded border border-stone-300 dark:border-white/20 bg-stone-100 dark:bg-[#1c1d22] peer-checked:bg-amber-700 dark:peer-checked:bg-[#d96b27] peer-checked:border-amber-700 dark:peer-checked:border-[#d96b27] peer-focus-visible:ring-2 peer-focus-visible:ring-amber-600/50 transition-colors flex items-center justify-center">
+                        <Check
+                          className={`w-3 h-3 text-white stroke-[3] transition-opacity ${
+                            agreedToTerms ? "opacity-100" : "opacity-0"
+                          }`}
+                        />
                       </span>
-                    </label>
-                  )}
-                </div>
+                    </span>
+                    <span className="text-xs text-stone-600 dark:text-stone-300">
+                      I agree to the Terms of Service
+                    </span>
+                  </label>
+                )}
+              </div>
 
-                {/* Submit Button */}
-                <button
-                  type="submit"
-                  disabled={isLoading || isGoogleLoading}
-                  className="w-full mt-2 py-3 px-4 rounded-xl font-bold text-white bg-amber-700 hover:bg-amber-800 dark:bg-amber-600 dark:hover:bg-amber-700 shadow-md shadow-amber-900/20 transition-all focus:outline-none focus:ring-2 focus:ring-amber-600/50 active:scale-[0.99] text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-                >
-                  {isLoading ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-white" />
-                  ) : (
-                    <>
-                      <span>
-                        {authMode === "signin"
-                          ? "Sign In to K-BLOG"
-                          : "Create Account"}
-                      </span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
-              </form>
+              {/* Primary CTA */}
+              <button
+                type="submit"
+                disabled={isLoading || isGoogleLoading}
+                className="w-full py-3 px-4 rounded-xl text-sm font-semibold text-white bg-amber-700 hover:bg-amber-800 dark:bg-[#d96b27] dark:hover:bg-[#c55d1e] shadow-md shadow-amber-950/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600/60 active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {isLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-white" />
+                ) : (
+                  <span>
+                    {authMode === "signin" ? "Sign in" : "Create account"}
+                  </span>
+                )}
+              </button>
+            </form>
 
-              {/* Guest Explore Callout in Card Footer */}
-              <div className="mt-6 pt-5 border-t border-gray-100 dark:border-slate-800 text-center">
-                <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-                  Just exploring? No account needed to read.
-                </p>
+            {/* Footer actions: mode switch & guest entry */}
+            <div className="mt-6 text-center space-y-3">
+              <p className="text-xs text-stone-500 dark:text-stone-400">
+                {authMode === "signin" ? (
+                  <>
+                    Don&apos;t have an account?{" "}
+                    <button
+                      type="button"
+                      onClick={() => switchMode("register")}
+                      className="font-semibold text-amber-700 dark:text-[#e07234] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 rounded cursor-pointer"
+                    >
+                      Sign up
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    Already have an account?{" "}
+                    <button
+                      type="button"
+                      onClick={() => switchMode("signin")}
+                      className="font-semibold text-amber-700 dark:text-[#e07234] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 rounded cursor-pointer"
+                    >
+                      Sign in
+                    </button>
+                  </>
+                )}
+              </p>
+
+              <div className="pt-2 border-t border-stone-100 dark:border-white/5">
                 <button
                   type="button"
                   onClick={handleContinueAsGuest}
-                  className="inline-flex items-center justify-center gap-1.5 text-xs font-bold text-gray-800 dark:text-gray-200 hover:text-amber-700 dark:hover:text-amber-400 transition-colors cursor-pointer group"
+                  className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 rounded px-2 py-1 cursor-pointer group"
                 >
-                  <span>Continue as Guest &amp; Browse Feed</span>
-                  <ArrowRight className="w-3.5 h-3.5 transform group-hover:translate-x-1 transition-transform" />
+                  <span>Continue as guest</span>
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                 </button>
               </div>
             </div>
-          </section>
-          {/* END: Right Auth Card */}
-        </div>
-      </main>
-      {/* END: Main Content Area */}
-
-      {/* BEGIN: Minimal Footer */}
-      <footer className="w-full border-t border-gray-200 dark:border-slate-800/80 py-6 bg-white dark:bg-slate-950">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-500 dark:text-gray-400">
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-gray-700 dark:text-gray-300">
-              K-BLOG
-            </span>
-            <span>© 2026. All rights reserved.</span>
           </div>
-          <nav className="flex items-center gap-6 font-medium">
-            <a
-              href="#"
-              className="hover:text-gray-900 dark:hover:text-white transition-colors"
-            >
-              About Us
-            </a>
-            <a
-              href="#"
-              className="hover:text-gray-900 dark:hover:text-white transition-colors"
-            >
-              Privacy Policy
-            </a>
-            <a
-              href="#"
-              className="hover:text-gray-900 dark:hover:text-white transition-colors"
-            >
-              Terms of Service
-            </a>
-            <a
-              href="#"
-              className="hover:text-gray-900 dark:hover:text-white transition-colors"
-            >
-              Contact
-            </a>
-          </nav>
-        </div>
-      </footer>
-      {/* END: Minimal Footer */}
+        </section>
+      </main>
     </div>
   );
 }

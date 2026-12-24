@@ -219,6 +219,8 @@ const Header = () => {
         e.preventDefault();
         searchInputRef.current?.focus();
         setIsSearchOpen(true);
+      } else if (e.key === "Escape") {
+        setIsUserMenuOpen(false);
       }
     };
 
@@ -242,9 +244,12 @@ const Header = () => {
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, {
-          signal: controller.signal,
-        });
+        const res = await fetch(
+          `/api/search?q=${encodeURIComponent(trimmed)}`,
+          {
+            signal: controller.signal,
+          },
+        );
         if (res.ok) {
           const data = await res.json();
           setSearchResults(data.results || []);
@@ -394,8 +399,8 @@ const Header = () => {
               <Image
                 src="/k-blog-icon.png"
                 alt="K-Blog Logo"
-                width={28}
-                height={28}
+                width={30}
+                height={30}
                 priority
                 className="w-full h-full object-contain shrink-0"
               />
@@ -656,88 +661,89 @@ const Header = () => {
               </button>
 
               {/* User Dropdown Menu */}
-              {isUserMenuOpen && (
-                <div
-                  role="menu"
-                  aria-orientation="vertical"
-                  className="absolute right-0 mt-2 w-56 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-2xl shadow-xl py-1.5 border border-stone-200/90 dark:border-slate-800/90 z-50 animate-entrance"
-                >
-                  {isAuthenticated ? (
-                    <>
-                      <div className="px-4 py-2.5 border-b border-stone-100 dark:border-slate-800">
-                        <p className="text-xs text-stone-400 dark:text-stone-500">
-                          Signed in as
+              <div
+                role="menu"
+                aria-orientation="vertical"
+                aria-hidden={!isUserMenuOpen}
+                inert={!isUserMenuOpen || undefined}
+                data-state={isUserMenuOpen ? "open" : "closed"}
+                className="profile-dropdown-menu absolute right-0 mt-2 w-56 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-2xl shadow-xl py-1.5 border border-stone-200/90 dark:border-slate-800/90 z-50"
+              >
+                {isAuthenticated ? (
+                  <>
+                    <div className="px-4 py-2.5 border-b border-stone-100 dark:border-slate-800">
+                      <p className="text-xs text-stone-400 dark:text-stone-500">
+                        Signed in as
+                      </p>
+                      <p className="text-sm font-semibold text-stone-900 dark:text-stone-100 truncate mt-0.5">
+                        {session?.user?.name || "User"}
+                      </p>
+                      {session?.user?.email && (
+                        <p className="text-xs text-stone-500 dark:text-stone-400 truncate">
+                          {session.user.email}
                         </p>
-                        <p className="text-sm font-semibold text-stone-900 dark:text-stone-100 truncate mt-0.5">
-                          {session?.user?.name || "User"}
-                        </p>
-                        {session?.user?.email && (
-                          <p className="text-xs text-stone-500 dark:text-stone-400 truncate">
-                            {session.user.email}
-                          </p>
-                        )}
-                      </div>
+                      )}
+                    </div>
 
-                      <div className="py-1">
-                        <Link
-                          href="/new"
-                          onClick={() => setIsUserMenuOpen(false)}
-                          className="sm:hidden flex items-center gap-2 px-4 py-2 text-sm text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-slate-800 transition-colors"
-                          role="menuitem"
-                        >
-                          <PenSquare size={15} aria-hidden="true" />
-                          <span>Create Post</span>
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={handleSignOut}
-                          className="w-full text-left px-4 py-2 text-sm text-stone-700 dark:text-stone-200 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
-                          role="menuitem"
-                        >
-                          Sign Out
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="px-4 py-2.5 border-b border-stone-100 dark:border-slate-800">
-                        <div className="flex items-center gap-1.5">
-                          <Sparkles
-                            size={14}
-                            className="text-amber-600"
-                            aria-hidden="true"
-                          />
-                          <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-                            Guest Reader
-                          </p>
-                        </div>
-                        <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-                          Sign in to create and manage posts.
+                    <div className="py-1">
+                      <Link
+                        href="/new"
+                        onClick={() => setIsUserMenuOpen(false)}
+                        className="sm:hidden flex items-center gap-2 px-4 py-2 text-sm text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-slate-800 transition-colors"
+                        role="menuitem"
+                      >
+                        <PenSquare size={15} aria-hidden="true" />
+                        <span>Create Post</span>
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={handleSignOut}
+                        className="w-full text-left px-4 py-2 text-sm text-stone-700 dark:text-stone-200 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                        role="menuitem"
+                      >
+                        Sign Out
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="px-4 py-2.5 border-b border-stone-100 dark:border-slate-800">
+                      <div className="flex items-center gap-1.5">
+                        <Sparkles
+                          size={14}
+                          className="text-amber-600"
+                          aria-hidden="true"
+                        />
+                        <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+                          Guest Reader
                         </p>
                       </div>
+                      <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                        Sign in to create and manage posts.
+                      </p>
+                    </div>
 
-                      <div className="py-1">
-                        <Link
-                          href="/welcome"
-                          onClick={() => setIsUserMenuOpen(false)}
-                          className="block px-4 py-2 text-sm font-semibold text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition-colors"
-                          role="menuitem"
-                        >
-                          Sign In / Register
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={handleSignIn}
-                          className="w-full text-left px-4 py-2 text-sm text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                          role="menuitem"
-                        >
-                          Sign in with Google
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
+                    <div className="py-1">
+                      <Link
+                        href="/welcome"
+                        onClick={() => setIsUserMenuOpen(false)}
+                        className="block px-4 py-2 text-sm font-semibold text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition-colors"
+                        role="menuitem"
+                      >
+                        Sign In / Register
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={handleSignIn}
+                        className="w-full text-left px-4 py-2 text-sm text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        role="menuitem"
+                      >
+                        Sign in with Google
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
 
             {/* Mobile Menu Toggle Button */}

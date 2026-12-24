@@ -10,7 +10,8 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { auth } from "@/auth";
 import WelcomeClient from "@/components/WelcomeClient";
-import { getPosts, serializePost } from "@/lib/dal/posts";
+// ARCHIVED: Latest-post preview query (kept for future reuse)
+// import { getPosts, serializePost } from "@/lib/dal/posts";
 
 export const dynamic = "force-dynamic";
 
@@ -27,9 +28,10 @@ export default async function WelcomePage() {
     redirect("/");
   }
 
-  // Fetch posts directly from DAL to optionally show the latest post on the preview card
-  const posts = await getPosts(undefined, undefined, 1);
-  const previewArticle = posts.length > 0 ? serializePost(posts[0]) : null;
+  // ARCHIVED: Latest-post preview fetch (kept for future reuse)
+  // const posts = await getPosts(undefined, undefined, 1);
+  // const previewArticle = posts.length > 0 ? serializePost(posts[0]) : null;
+  // return <WelcomeClient previewArticle={previewArticle} />;
 
-  return <WelcomeClient previewArticle={previewArticle} />;
+  return <WelcomeClient />;
 }

@@ -56,7 +56,7 @@ const Footer = () => {
                 height={30}
                 className="w-10 h-10 object-contain shrink-0"
               />
-              <span className="text-xl font-bold">K-BLOG</span>
+              <span className="text-xl font-bold">K-Blog</span>
             </div>
             <p className="text-sm text-gray-400">
               Discover your daily source for templates.
@@ -96,7 +96,7 @@ const Footer = () => {
 
         {/* Bottom Row: Copyright and Socials */}
         <div className="flex flex-col md:flex-row justify-between items-center text-sm text-gray-500">
-          <p>&copy; 2026 K-BLOG. All rights reserved.</p>
+          <p>&copy; 2026 K-Suite. All rights reserved.</p>
           <div className="flex space-x-4 mt-4 md:mt-0">
             <a href="https://x.com/Amara_Emenike">
               <FaXTwitter

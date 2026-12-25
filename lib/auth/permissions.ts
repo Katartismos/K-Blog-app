@@ -15,6 +15,8 @@ export const DEFAULT_ADMIN_EMAILS = [
   "kingkatartismos@gmail.com",
 ] as const;
 
+export const USER_ID_REGEX = /^[A-Za-z0-9_-]{1,128}$/;
+
 export interface PermissionUser {
   id: string;
   email?: string | null;
@@ -56,4 +58,21 @@ export function canManagePost(
   if (!user || !post) return false;
   if (isAdminUser(user)) return true;
   return Boolean(post.userId) && post.userId === user.id;
+}
+
+/**
+ * Independent authorization check for deleting a Cloudinary image asset.
+ * Only assets inside `blog-posts/` may be deleted, and non-admins may only
+ * delete assets scoped to their server-signed `blog-posts/<user.id>/` folder.
+ */
+export function canDeleteCloudinaryAsset(
+  user?: PermissionUser | null,
+  publicId?: string | null,
+): boolean {
+  if (!user || !publicId) return false;
+  if (publicId.includes("..") || publicId.includes("\\")) return false;
+  if (!publicId.startsWith("blog-posts/")) return false;
+  if (isAdminUser(user)) return true;
+  if (!USER_ID_REGEX.test(user.id)) return false;
+  return publicId.startsWith(`blog-posts/${user.id}/`);
 }

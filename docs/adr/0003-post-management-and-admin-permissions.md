@@ -33,9 +33,13 @@ Authors and site administrators needed a safe, cohesive workflow to edit existin
 ### 3. Stable Slugs on Title Edits
 - `PostRepository.updatePost()` keeps the existing `slug` stable when only `title` changes. Slugs are regenerated only if `input.slug` is explicitly provided and differs from the existing slug.
 
-### 4. Best-Effort Cloudinary Asset Cleanup (`lib/cloudinary-server.ts`)
-- `extractCloudinaryPublicId()` strictly validates `https://res.cloudinary.com/<CLOUDINARY_CLOUD_NAME>/image/upload/...` URLs before extracting the `public_id`.
-- `deleteCloudinaryImage()` runs **after** the database update (when `imageUrl` changes) or database delete succeeds. Errors are logged and never block or roll back the mutation.
+### 4. Trusted Asset Ownership & Safe Cloudinary Cleanup (`lib/cloudinary-server.ts`, `lib/auth/permissions.ts`, `lib/posts/repository.ts`)
+- **Closed CWE-639 IDOR**: `getCloudinaryUploadSignature` ignores client-supplied folders and derives `folder = blog-posts/<user.id>` strictly from the authenticated Better Auth session (`getUserUploadFolder`), cryptographically establishing ownership at upload time.
+- `extractCloudinaryPublicId()` strictly validates `https://res.cloudinary.com/<CLOUDINARY_CLOUD_NAME>/image/upload/...` URLs and rejects path traversal segments (`.`, `..`, backslashes, control chars).
+- Before deleting any replaced or deleted post image, `PostRepository.cleanupUnusedCloudinaryImage()` enforces:
+  1. **Independent asset authorization (`canDeleteCloudinaryAsset`)**: Non-admins may only delete assets under their own `blog-posts/<user.id>/` prefix; double-confirmed admins may delete any asset under `blog-posts/`.
+  2. **Canonical `public_id` reference retention**: Queries remaining `posts` rows after the DB write commits and compares canonical `extractCloudinaryPublicId(row.imageUrl) === publicId`; retains the asset if any post still references it (or if the reference lookup fails — fail safe).
+- `deleteCloudinaryAssetByPublicId()` runs best-effort after those checks pass; errors are logged and never block or roll back the mutation.
 
 ## Consequences
 

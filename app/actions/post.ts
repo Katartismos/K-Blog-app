@@ -46,9 +46,8 @@ const getSignatureSchema = z
 
 export const getCloudinaryUploadSignature = createSafeAction(
   getSignatureSchema,
-  async (input) => {
-    const folder = input?.folder || "blog-posts";
-    return postRepository.generateUploadSignature(folder);
+  async (_input, { user }) => {
+    return postRepository.generateUploadSignature(user.id);
   },
   { requireAuth: true },
 );

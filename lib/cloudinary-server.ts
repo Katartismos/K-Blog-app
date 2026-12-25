@@ -15,6 +15,20 @@ export interface CloudinarySignaturePayload {
   folder: string;
 }
 
+const USER_ID_SEGMENT_REGEX = /^[A-Za-z0-9_-]{1,128}$/;
+
+/**
+ * Returns the server-derived Cloudinary upload folder scoped to a specific user ID.
+ * Prevents path traversal and establishes cryptographic ownership at upload time.
+ */
+export function getUserUploadFolder(userId: string): string {
+  const safeUserId = (userId || "").trim();
+  if (!USER_ID_SEGMENT_REGEX.test(safeUserId)) {
+    throw new Error("Invalid user identifier for Cloudinary upload folder.");
+  }
+  return `blog-posts/${safeUserId}`;
+}
+
 /**
  * Generates cryptographic signature and upload parameters for direct client-side
  * uploads to Cloudinary CDN, bypassing serverless function size limits.
@@ -60,6 +74,9 @@ export function extractCloudinaryPublicId(
   try {
     const cloudName = expectedCloudName ?? process.env.CLOUDINARY_CLOUD_NAME;
     if (!cloudName || !imageUrl) return null;
+    if (/(?:^|\/|\\)\.\.(?:\/|\\|$)|%2e%2e|%5c|\\/i.test(imageUrl)) {
+      return null;
+    }
 
     const parsed = new URL(imageUrl);
     if (
@@ -111,18 +128,36 @@ export function extractCloudinaryPublicId(
     }
 
     const withoutExtension = decoded.replace(/\.[^./]+$/, "");
-    return withoutExtension || null;
+    if (!withoutExtension || withoutExtension.includes("\\")) {
+      return null;
+    }
+
+    const normalizedSegments = withoutExtension.split("/");
+    const hasInvalidSegment = normalizedSegments.some(
+      (seg) =>
+        !seg ||
+        seg === "." ||
+        seg === ".." ||
+        /[\u0000-\u001f\u007f]/.test(seg),
+    );
+    if (hasInvalidSegment) {
+      return null;
+    }
+
+    return withoutExtension;
   } catch {
     return null;
   }
 }
 
 /**
- * Best-effort deletion of a Cloudinary image asset. Never throws so database
- * mutations are never blocked or rolled back by remote cleanup errors.
+ * Best-effort deletion of a Cloudinary image asset by validated public_id.
+ * Never throws so database mutations are never blocked or rolled back by
+ * remote cleanup errors.
  */
-export async function deleteCloudinaryImage(imageUrl: string): Promise<void> {
-  const publicId = extractCloudinaryPublicId(imageUrl);
+export async function deleteCloudinaryAssetByPublicId(
+  publicId: string,
+): Promise<void> {
   if (!publicId) return;
 
   if (
@@ -141,6 +176,15 @@ export async function deleteCloudinaryImage(imageUrl: string): Promise<void> {
       error,
     );
   }
+}
+
+/**
+ * Best-effort deletion of a Cloudinary image asset by delivery URL.
+ */
+export async function deleteCloudinaryImage(imageUrl: string): Promise<void> {
+  const publicId = extractCloudinaryPublicId(imageUrl);
+  if (!publicId) return;
+  await deleteCloudinaryAssetByPublicId(publicId);
 }
 
 export { cloudinary };

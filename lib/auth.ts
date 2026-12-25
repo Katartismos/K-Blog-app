@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer } from "better-auth/plugins/bearer";
+import { and, eq, lt } from "drizzle-orm";
 import { db } from "./db/client";
 import * as schema from "./db/schema";
 // ARCHIVED: Email verification sender (deferred until a Resend domain is registered)
@@ -62,6 +63,30 @@ export const auth = betterAuth({
         type: "string",
         defaultValue: "user",
         input: false,
+      },
+    },
+  },
+  databaseHooks: {
+    session: {
+      create: {
+        after: async (createdSession) => {
+          try {
+            await db
+              .delete(schema.session)
+              .where(
+                and(
+                  eq(schema.session.userId, createdSession.userId),
+                  lt(schema.session.expiresAt, new Date()),
+                ),
+              );
+          } catch (error) {
+            console.error(
+              "Failed to prune expired sessions for user:",
+              createdSession.userId,
+              error,
+            );
+          }
+        },
       },
     },
   },

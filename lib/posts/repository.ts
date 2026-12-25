@@ -66,6 +66,7 @@ export interface UpdatePostDTO {
 export interface UserContext {
   id: string;
   email?: string | null;
+  emailVerified?: boolean | null;
   role?: string;
 }
 

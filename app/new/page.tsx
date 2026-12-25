@@ -10,6 +10,10 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/lib/auth-client";
+// ARCHIVED: Email verification gate imports (deferred until Resend domain is registered)
+// import Link from "next/link";
+// import { MailCheck, Loader2 } from "lucide-react";
+// import { sendVerificationEmail } from "@/lib/auth-client";
 import { createPost, getCloudinaryUploadSignature } from "@/app/actions/post";
 import { uploadImageToCloudinary } from "@/lib/cloudinary";
 import Header from "@/components/Header";
@@ -45,6 +49,9 @@ export default function NewPostPage() {
       </div>
     );
   }
+
+  // ARCHIVED: Email verification gate before publishing (deferred until Resend domain is registered)
+  // if (!session.user.emailVerified) { ... }
 
   /**
    * handleSubmit

@@ -3,6 +3,8 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer } from "better-auth/plugins/bearer";
 import { db } from "./db/client";
 import * as schema from "./db/schema";
+// ARCHIVED: Email verification sender (deferred until a Resend domain is registered)
+// import { sendVerificationEmail } from "./email";
 
 const baseURL =
   process.env.BETTER_AUTH_URL ||
@@ -32,7 +34,22 @@ export const auth = betterAuth({
   plugins: [bearer()],
   emailAndPassword: {
     enabled: true,
+    // ARCHIVED: Enable alongside emailVerification once Resend domain is registered
+    // requireEmailVerification: true,
   },
+  // ARCHIVED: Better Auth email verification (deferred until Resend domain is registered)
+  // emailVerification: {
+  //   sendOnSignUp: true,
+  //   sendOnSignIn: true,
+  //   autoSignInAfterVerification: true,
+  //   sendVerificationEmail: async ({ user, url }) => {
+  //     await sendVerificationEmail({
+  //       to: user.email,
+  //       name: user.name,
+  //       url,
+  //     });
+  //   },
+  // },
   socialProviders: {
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID || "",

@@ -15,12 +15,15 @@ Authors and site administrators needed a safe, cohesive workflow to edit existin
 
 ## Decisions
 
-### 1. Strict Email-Allowlist Admin Permissions (`lib/auth/permissions.ts`)
+### 1. Double-Confirmed Admin Permissions (`lib/auth/permissions.ts`)
 - Centralize authorization in `lib/auth/permissions.ts` as the single server-side source of truth used by UI visibility checks (`/blog/[slug]`), route guards (`/blog/[slug]/edit`), and mutations (`PostRepository.updatePost`, `PostRepository.deletePost`).
-- `getAdminEmails()` reads comma-separated `process.env.ADMIN_EMAILS` when configured, otherwise falls back to `DEFAULT_ADMIN_EMAILS` (`amaraemenike15@gmail.com` and `kingkatartismos@gmail.com`), normalized to lowercase.
-- `isAdminUser(user)` checks strictly against this allowlist and **ignores** `user.role` in the database.
-- `canManagePost(user, post)` returns `true` iff `isAdminUser(user)` OR (`Boolean(post.userId) && post.userId === user.id`). Orphaned posts (`userId: null`) can only be managed by allowlisted admins.
+- **Closed CWE-863 pre-registration bypass**: Admin privileges (`isAdminUser(user)`) require **all three** conditions simultaneously:
+  1. `user.emailVerified === true` (e.g., via Google OAuth OIDC verification)
+  2. `user.role === "admin"` (Better Auth DB role, locked from client writes via `input: false` and promoted manually in Postgres)
+  3. `user.email` matches the server-side admin allowlist (`process.env.ADMIN_EMAILS`, defaulting to `amaraemenike15@gmail.com` and `kingkatartismos@gmail.com`, normalized to lowercase)
+- `canManagePost(user, post)` returns `true` iff `isAdminUser(user)` OR (`Boolean(post.userId) && post.userId === user.id`), preserving author ownership for regular users. Orphaned posts (`userId: null`) can only be managed by verified, role-promoted, allowlisted admins.
 - Admin emails remain strictly server-side; Server Components pass only a `canManage: boolean` flag to client islands.
+- **Deferred**: Email/password signup verification (e.g., Resend) is deferred until a custom sending domain is configured.
 
 ### 2. Dedicated Edit Route & In-Place Hero Image Replacement
 - **Edit Post**: Dedicated server-guarded route at `/blog/[slug]/edit` (`app/blog/[slug]/edit/page.tsx` + `components/EditPostForm.tsx` + `loading.tsx`) reusing `TiptapEditor` with `initialContent`, plus optional cover image replacement. Unauthorized visitors are redirected to `/blog/[slug]`.

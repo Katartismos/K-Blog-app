@@ -22,6 +22,8 @@ export type ActionResponse<T> = ActionSuccess<T> | ActionFailure;
 
 export interface SafeActionOptions {
   requireAuth?: boolean;
+  // ARCHIVED: Re-enable when email verification is live
+  // requireVerifiedEmail?: boolean;
 }
 
 export function createSafeAction<TInput, TOutput>(
@@ -55,6 +57,14 @@ export function createSafeAction<TInput, TOutput>(
           error: "Unauthorized: You must be logged in to perform this action.",
         };
       }
+
+      // ARCHIVED: Verified-email mutation guard (deferred until Resend domain is registered)
+      // if (options.requireVerifiedEmail && !user?.emailVerified) {
+      //   return {
+      //     success: false,
+      //     error: "Please verify your email address before performing this action.",
+      //   };
+      // }
 
       // 2. Arcjet Security Defense
       if (process.env.ARCJET_KEY) {

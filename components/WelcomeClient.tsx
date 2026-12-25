@@ -26,6 +26,8 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { signIn, signUp } from "@/lib/auth-client";
+// ARCHIVED: Re-enable when email verification is live
+// import { sendVerificationEmail } from "@/lib/auth-client";
 import type { Article } from "@/lib/constants";
 
 interface WelcomeClientProps {
@@ -168,6 +170,7 @@ export default function WelcomeClient(
           setErrorMsg(res.error.message || "Failed to create account.");
           setIsLoading(false);
         } else {
+          // ARCHIVED: Check res.data?.token when requireEmailVerification is re-enabled
           setSuccessMsg(
             "Account created successfully. Taking you to the feed...",
           );
@@ -330,6 +333,7 @@ export default function WelcomeClient(
                 {infoMsg}
               </div>
             )}
+            {/* ARCHIVED: Resend verification email button (deferred until Resend domain is registered) */}
 
             {/* Google OAuth button */}
             <button

@@ -7,8 +7,12 @@
 
 import { notFound } from "next/navigation";
 import Image from "next/image";
+import { auth } from "@/auth";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import PostHeroImage from "@/components/PostHeroImage";
+import PostManageActions from "@/components/PostManageActions";
+import { canManagePost } from "@/lib/auth/permissions";
 import { getPostBySlug } from "@/lib/dal/posts";
 import { CATEGORY_COLORS } from "@/lib/constants";
 
@@ -22,11 +26,13 @@ export default async function BlogPostPage({
   const resolvedParams = await params;
   const slug = resolvedParams.slug;
 
-  const post = await getPostBySlug(slug);
+  const [post, session] = await Promise.all([getPostBySlug(slug), auth()]);
 
   if (!post) {
     notFound();
   }
+
+  const canManage = canManagePost(session?.user, post);
 
   const authorName = post.author?.name || "Admin User";
   const authorImage = post.author?.image || null;
@@ -47,23 +53,13 @@ export default async function BlogPostPage({
 
       <main className="grow max-w-[90%] mx-auto px-4 sm:px-2 lg:px-20 py-10 w-full mt-10">
         <article className="max-w-4xl mx-auto bg-white dark:bg-slate-900 border border-transparent dark:border-slate-800/60 rounded-2xl shadow-xl overflow-hidden">
-          {post.imageUrl ? (
-            <div
-              className="w-full h-64 sm:h-96 relative overflow-hidden"
-              style={{
-                viewTransitionName: post.slug ? `post-image-${post.slug}` : undefined,
-              }}
-            >
-              <Image
-                src={post.imageUrl}
-                alt={post.title}
-                className="object-cover"
-                fill
-                priority
-                sizes="(max-width: 1024px) 100vw, 896px"
-              />
-            </div>
-          ) : null}
+          <PostHeroImage
+            postId={post.id}
+            imageUrl={post.imageUrl}
+            title={post.title}
+            slug={post.slug}
+            canManage={canManage}
+          />
 
           <div className="p-8 sm:p-12 animate-article-reveal">
             <div className="mb-4">
@@ -101,6 +97,14 @@ export default async function BlogPostPage({
             <div className="prose-content max-w-none">
               <div dangerouslySetInnerHTML={{ __html: post.content }} />
             </div>
+
+            {canManage ? (
+              <PostManageActions
+                postId={post.id}
+                slug={post.slug}
+                title={post.title}
+              />
+            ) : null}
           </div>
         </article>
       </main>

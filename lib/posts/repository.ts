@@ -1,9 +1,18 @@
 import sanitizeHtml from "sanitize-html";
-import { eq, and, ne } from "drizzle-orm";
+import { eq, and, ne, ilike, or } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { posts, type Post } from "@/lib/db/schema/posts";
 import { CATEGORY_COLORS } from "@/lib/constants";
-import { generateUploadSignature } from "@/lib/cloudinary-server";
+import {
+  canDeleteCloudinaryAsset,
+  canManagePost,
+} from "@/lib/auth/permissions";
+import {
+  deleteCloudinaryAssetByPublicId,
+  extractCloudinaryPublicId,
+  generateUploadSignature,
+  getUserUploadFolder,
+} from "@/lib/cloudinary-server";
 
 /**
  * UUID regex for matching database primary keys.
@@ -61,6 +70,8 @@ export interface UpdatePostDTO {
 
 export interface UserContext {
   id: string;
+  email?: string | null;
+  emailVerified?: boolean | null;
   role?: string;
 }
 
@@ -149,10 +160,60 @@ export class PostRepository {
   }
 
   /**
-   * Generates a signed authorization payload for direct client browser uploads to Cloudinary.
+   * Generates a signed authorization payload for direct client browser uploads
+   * scoped strictly to the authenticated user's folder (`blog-posts/<userId>`).
    */
-  async generateUploadSignature(folder: string = "blog-posts") {
+  async generateUploadSignature(userId: string) {
+    const folder = getUserUploadFolder(userId);
     return generateUploadSignature(folder);
+  }
+
+  /**
+   * Safely deletes a Cloudinary asset only when the acting user is authorized
+   * to delete that asset AND no remaining post references its canonical public_id.
+   */
+  private async cleanupUnusedCloudinaryImage(
+    imageUrl: string,
+    user: UserContext,
+  ): Promise<void> {
+    const publicId = extractCloudinaryPublicId(imageUrl);
+    if (!publicId) return;
+
+    if (!canDeleteCloudinaryAsset(user, publicId)) {
+      return;
+    }
+
+    try {
+      const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
+      const encodedPublicId = publicId
+        .split("/")
+        .map(encodeURIComponent)
+        .join("/");
+
+      const candidates = await db
+        .select({ imageUrl: posts.imageUrl })
+        .from(posts)
+        .where(
+          or(
+            ilike(posts.imageUrl, `%/${escapeLike(publicId)}%`),
+            ilike(posts.imageUrl, `%/${escapeLike(encodedPublicId)}%`),
+          ),
+        );
+
+      const stillReferenced = candidates.some(
+        (row) => extractCloudinaryPublicId(row.imageUrl) === publicId,
+      );
+      if (stillReferenced) return;
+    } catch (error) {
+      console.error(
+        `Failed to verify Cloudinary asset references for "${publicId}":`,
+        error,
+      );
+      // Fail safe: retain the asset if reference check fails
+      return;
+    }
+
+    await deleteCloudinaryAssetByPublicId(publicId);
   }
 
   /**
@@ -210,21 +271,16 @@ export class PostRepository {
       throw new Error(`Post not found with identifier "${idOrSlug}"`);
     }
 
-    const isAuthor = existingPost.userId === user.id;
-    const isAdmin = user.role === "admin";
-    if (!isAuthor && !isAdmin) {
+    if (!canManagePost(user, existingPost)) {
       throw new Error("You are not authorized to update this post.");
     }
 
-    // Determine slug update if title or slug has changed
+    // Keep existing slug stable when editing title; only regenerate on explicit slug change
     let slug = existingPost.slug;
-    if (
-      (input.title && input.title !== existingPost.title) ||
-      (input.slug && input.slug !== existingPost.slug)
-    ) {
+    if (input.slug && input.slug !== existingPost.slug) {
       slug = await generateUniqueSlug(
         input.title || existingPost.title,
-        input.slug || undefined,
+        input.slug,
         existingPost.id,
       );
     }
@@ -275,6 +331,10 @@ export class PostRepository {
       .where(eq(posts.id, existingPost.id))
       .returning();
 
+    if (input.imageUrl && input.imageUrl !== existingPost.imageUrl) {
+      await this.cleanupUnusedCloudinaryImage(existingPost.imageUrl, user);
+    }
+
     return { updatedPost, previousSlug: existingPost.slug };
   }
 
@@ -290,13 +350,12 @@ export class PostRepository {
       throw new Error(`Post not found with identifier "${idOrSlug}"`);
     }
 
-    const isAuthor = existingPost.userId === user.id;
-    const isAdmin = user.role === "admin";
-    if (!isAuthor && !isAdmin) {
+    if (!canManagePost(user, existingPost)) {
       throw new Error("You are not authorized to delete this post.");
     }
 
     await db.delete(posts).where(eq(posts.id, existingPost.id));
+    await this.cleanupUnusedCloudinaryImage(existingPost.imageUrl, user);
 
     return {
       id: existingPost.id,

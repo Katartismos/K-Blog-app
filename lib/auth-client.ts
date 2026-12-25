@@ -18,6 +18,8 @@ export const {
   signIn,
   signOut,
   signUp,
+  // ARCHIVED: Re-export when email verification is enabled
+  // sendVerificationEmail,
   useSession,
   getSession,
 } = authClient;

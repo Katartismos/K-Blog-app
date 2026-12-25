@@ -52,6 +52,13 @@ ARCJET_KEY=ajkey_your_arcjet_key
 CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name
 CLOUDINARY_API_KEY=your_cloudinary_api_key
 CLOUDINARY_API_SECRET=your_cloudinary_api_secret
+
+# Email Verification (ARCHIVED — deferred until a custom Resend domain is registered)
+# RESEND_API_KEY=re_your_resend_api_key
+# EMAIL_FROM="K-Blog <no-reply@yourdomain.com>"
+
+# Optional Admin Email Allowlist Override (comma-separated)
+# ADMIN_EMAILS="admin1@example.com,admin2@example.com"
 ```
 
 ## 📜 Available Scripts

@@ -19,6 +19,7 @@ import Placeholder from '@tiptap/extension-placeholder'
 
 interface TiptapEditorProps {
   onChange: (html: string) => void; // Function to bubble up the HTML content to the parent form
+  initialContent?: string; // Optional initial HTML when editing an existing post
 }
 
 /**
@@ -57,9 +58,13 @@ function ToolbarDivider() {
   return <span className="w-px h-5 bg-gray-300 dark:bg-slate-800 mx-1 self-center" />;
 }
 
-export default function TiptapEditor({ onChange }: TiptapEditorProps) {
+export default function TiptapEditor({
+  onChange,
+  initialContent = "",
+}: TiptapEditorProps) {
   // Initialize the Tiptap editor with extensions and configuration
   const editor = useEditor({
+    content: initialContent,
     extensions: [
       StarterKit.configure({
         heading: { levels: [1, 2, 3] }, // Restrict headings to levels 1-3
